@@ -1,0 +1,40 @@
+benchmark:
+  name: "marmara_rag_benchmark"
+  questions_file: "benchmark/questions.json"
+  results_file: "artifacts/benchmark/results.jsonl"
+  run_name: "manual_run"
+  append_results: true
+  # all yazarsanız src.cli içindeki tüm RAG modları denenir.
+  rag_modes:
+    - "standard"
+    - "hybrid"
+    - "rerank"
+    - "query_expansion"
+    - "multi_query"
+    - "agentic"
+    - "knowledge_graph"
+    - "contextual"
+    - "context_aware_chunking"
+    - "late_chunking"
+    - "hierarchical"
+    - "raptor"
+    - "self_reflective"
+    - "fine_tuned_embeddings"
+  max_questions: null
+
+judge:
+  provider: "gemini"
+  # Google'ın güncel GenAI SDK'sı GEMINI_API_KEY environment variable'ını otomatik okuyabilir.
+  model: "gemini-3-flash-preview"
+  temperature: 0.0
+  timeout_seconds: 120
+  strict_json: true
+  # Kısa ve keskin metrikler. Ağırlık toplamı 1 olmak zorunda değil; kod normalize eder.
+  weights:
+    accuracy: 0.45
+    source_grounding: 0.30
+    completeness: 0.15
+    clarity: 0.10
+  score_min: 0
+  score_max: 10
+  passing_score: 7.0

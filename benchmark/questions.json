@@ -1,0 +1,17 @@
+{
+  "description": "Benchmark soru seti. Kendi sorularınızı buraya ekleyin. expected_answer boş bırakılabilir; varsa Gemini judge doğruluk değerlendirmesinde kullanır.",
+  "questions": [
+    {
+      "id": "q001",
+      "prompt": "Bilgisayar mühendisliğinde yandal başvuru, kabul ve devam koşullarını bütüncül özetle.",
+      "expected_answer": "",
+      "tags": ["yandal", "başvuru", "devam koşulları"]
+    },
+    {
+      "id": "q002",
+      "prompt": "Çift anadal veya yandal başvurularında GANO, kontenjan ve kabul şartları nasıl değerlendirilir?",
+      "expected_answer": "",
+      "tags": ["gano", "kontenjan", "kabul"]
+    }
+  ]
+}

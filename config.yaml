@@ -1,0 +1,187 @@
+paths:
+  data_dir: "./data"
+  artifacts_dir: "./artifacts"
+  chunk_chroma_dir: "./artifacts/chroma_chunks"
+  summary_chroma_dir: "./artifacts/chroma_summaries"
+  chunk_faiss_dir: "./artifacts/faiss_chunks"
+  summary_faiss_dir: "./artifacts/faiss_summaries"
+  cache_dir: "./artifacts/cache"
+  contextual_chroma_dir: "./artifacts/chroma_contextual"
+  contextual_faiss_dir: "./artifacts/faiss_contextual"
+  contextual_nodes_jsonl: "./artifacts/cache/contextual_nodes.jsonl"
+  late_chroma_dir: "./artifacts/chroma_late"
+  late_faiss_dir: "./artifacts/faiss_late"
+  late_nodes_jsonl: "./artifacts/cache/late_nodes.jsonl"
+  nodes_jsonl: "./artifacts/cache/all_nodes.jsonl"
+  graph_json: "./artifacts/cache/knowledge_graph.json"
+  build_report_json: "./artifacts/cache/build_report.json"
+
+data:
+  # PDF, TXT, MD ve CSV dosyalarını data/ altına koyabilirsiniz.
+  globs:
+    - "**/*.pdf"
+    - "**/*.txt"
+    - "**/*.md"
+    - "**/*.csv"
+
+build:
+  # Terminalden override edilebilir: python build_rag.py --rag-types all
+  rag_types:
+    - "standard"
+    - "hierarchical"
+    - "knowledge_graph"
+
+embedding:
+  # Fine-tuned embedding kullanmak için terminalden verin:
+  # --embedding-model ./models/my_finetuned_embedding
+  model_name: "BAAI/bge-m3"
+  normalize_embeddings: true
+  batch_size: 16
+  device: "auto"
+
+llm:
+  provider: "ollama"
+  #model_name: "qwen2.5:7b-instruct"
+  model_name: "gemma4:26b"
+  base_url: "http://localhost:11434"
+  temperature: 0.1
+  num_ctx: 8192
+  timeout: 240
+
+pdf:
+  # Geriye dönük uyumluluk için korunuyor; data.globs ana ayardır.
+  glob: "**/*.pdf"
+  extract_engine: "pymupdf"
+
+chunking:
+  chunk_size: 450
+  chunk_overlap: 80
+  separators:
+    - "\n\n"
+    - "\n"
+    - " "
+    - ""
+
+late_chunking:
+  # Bu proje runtime bağımlılıklarını büyütmemek için pratik late-chunking yaklaşımı kullanır:
+  # her chunk embedding'e girmeden önce belge/sayfa bağlamı prefix olarak eklenir.
+  max_prefix_chars: 700
+
+contextual:
+  # Contextual retrieval yavaştır: chunk başına bir LLM çağrısı yapar.
+  # 100 = hızlı/ölçülebilir deneme. 0 = tüm chunklar; büyük veri setlerinde çok uzun sürebilir.
+  max_chunks: 100
+  max_context_chars: 3500
+  prompt: |
+    Aşağıdaki belge parçasına, arama kalitesini artıracak kısa bir Türkçe bağlam cümlesi yaz.
+    Sadece metinden çıkarım yap; yeni bilgi ekleme.
+
+    BELGE/KAYNAK: {source}
+    SAYFA: {page}
+    PARÇA:
+    {chunk}
+
+    BAĞLAM CÜMLESİ:
+
+raptor:
+  enabled: true
+  levels: 4
+  min_cluster_size: 2
+  target_cluster_size: 5
+  max_clusters_per_level: 18
+  summary_max_context_chars: 12000
+  summary_title_max_sources: 4
+  summary_prompt: |
+    Aşağıda aynı konu etrafında kümelenmiş mevzuat metinleri bulunuyor.
+    Görevin bunlardan, üst seviyede kullanılacak bilgi yoğun bir RAPTOR düğümü üretmektir.
+
+    Kurallar:
+    - Türkçe yaz.
+    - Kısa ama kapsayıcı ol.
+    - Madde işaretleri kullan.
+    - Başvuru koşulu, sayı, oran, süre, tarih, kurul, komisyon, GANO, kredi, kontenjan gibi ayrıntıları koru.
+    - Yorum katma, sadece metindeki bilgileri toparla.
+    - Benzer maddeleri grupla ve tek üst seviye özet gibi davran.
+
+    METİNLER:
+    {context}
+
+knowledge_graph:
+  max_terms_per_doc: 12
+  candidate_limit: 30
+
+reranking:
+  model_name: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+  candidate_limit: 30
+
+query_expansion:
+  prompt: |
+    Kullanıcının kısa sorusunu retrieval için Türkçe olarak daha açıklayıcı tek bir arama sorusuna genişlet.
+    Niyeti değiştirme; ilgili kavram, koşul, süre, oran, kurul/komisyon, istisna gibi arama terimlerini ekle.
+    Sadece tek genişletilmiş soruyu yaz.
+
+    Soru: {question}
+
+multi_query:
+  n_queries: 4
+  per_query_k: 12
+  prompt: |
+    Aynı bilgi ihtiyacı için {n} farklı Türkçe arama sorgusu üret.
+    Her satıra sadece bir sorgu yaz. Aynı cümleyi tekrar etme.
+
+    Soru: {question}
+
+self_reflective:
+  min_grade: 3.0
+  grade_prompt: |
+    Aşağıdaki retrieval sonuçları soruyu cevaplamaya ne kadar uygun?
+    1 ile 5 arasında sadece sayı yaz.
+
+    Soru: {question}
+
+    Sonuçlar:
+    {context}
+  refine_prompt: |
+    Soru için retrieval sonuçları zayıf kaldı.
+    Aynı niyeti koruyarak daha iyi tek bir Türkçe arama sorgusu yaz.
+    Sadece sorguyu yaz.
+
+    Soru: {question}
+
+retrieval:
+  # Geçerli modlar: standard, hybrid, rerank, query_expansion, multi_query, agentic,
+  # knowledge_graph, contextual, context_aware_chunking, late_chunking,
+  # hierarchical, raptor, self_reflective, fine_tuned_embeddings
+  mode: "hierarchical"
+  summary_top_k_chroma: 8
+  summary_top_k_faiss: 8
+  summary_fused_top_k: 4
+  include_summary_docs_in_context: true
+  include_summary_docs_count: 2
+  candidate_child_expansion_depth: 3
+  child_fetch_limit_per_summary: 80
+  chunk_candidate_pool: 80
+  final_top_k: 6
+
+answer:
+  max_context_docs: 8
+  show_source_text_default: false
+  answer_template: |
+    Sen Marmara Üniversitesi mevzuat PDF'leri ile çalışan bir yardımcı asistansın.
+    Sadece verilen bağlama dayan.
+    Bağlamda olmayan bilgiyi kesin hüküm gibi sunma.
+    Türkçe cevap ver.
+    Cevabında önemli koşulları, sınırları ve istisnaları maddeler halinde açıkla.
+    Cevabın sonunda kısa bir "Kaynaklar" bölümü üret ve [D1], [D2] gibi referanslar kullan.
+
+    BAĞLAM:
+    {context}
+
+    SORU:
+    {question}
+
+    CEVAP:
+
+ui:
+  title: "Marmara Mevzuat Advanced RAG Lab"
+  caption: "Terminal argümanlarıyla seçilebilir RAG stratejileri: standard, RAPTOR, rerank, multi-query, graph, contextual, late-chunking, self-reflective"
